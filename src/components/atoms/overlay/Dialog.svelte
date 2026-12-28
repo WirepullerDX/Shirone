@@ -1,3 +1,6 @@
+<!-- Keep the dialog CSS with the component when it first loads on demand. -->
+<svelte:options css="injected" />
+
 <script lang="ts">
 /**
  * M3E Dialog atom. Native <dialog> supplies top-layer rendering, modal
@@ -8,6 +11,7 @@ import I18nKey from "@i18n/i18nKey";
 import { i18n } from "@i18n/translation";
 import Icon from "@iconify/svelte";
 import { prefersReducedMotion } from "@utils/motion";
+import { lockPageScroll } from "@utils/overlay";
 import { tick } from "svelte";
 
 let {
@@ -26,6 +30,7 @@ let {
 	class?: string;
 } = $props();
 
+const titleId = $props.id();
 let dialogEl = $state<HTMLDialogElement | undefined>();
 let rendering = $state(false);
 let closing = $state(false);
@@ -86,6 +91,11 @@ $effect(() => {
 });
 
 $effect(() => {
+	if (!open) return;
+	return lockPageScroll();
+});
+
+$effect(() => {
 	return () => {
 		if (dialogEl?.open) dialogEl.close();
 		restoreFocus();
@@ -97,7 +107,7 @@ $effect(() => {
 	<dialog
 		class={`m3-dialog ${className}`}
 		class:closing
-		aria-label={title}
+		aria-labelledby={title ? titleId : undefined}
 		tabindex="-1"
 		bind:this={dialogEl}
 		oncancel={onCancel}
@@ -107,7 +117,7 @@ $effect(() => {
 		{#if title || showCloseButton}
 			<div class="m3-dialog__header">
 				{#if title}
-					<div class="m3-dialog__title">{title}</div>
+					<div class="m3-dialog__title" id={titleId}>{title}</div>
 				{/if}
 				{#if showCloseButton}
 					<button

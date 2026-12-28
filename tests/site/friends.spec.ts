@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 
 /**
  * 友链页功能锁定（pages/friends.astro -> organisms/FriendSection.svelte，client:visible）。
- * 视觉约束对齐站点设计语言：PageHeader 页内大标题（装饰图标）、胶囊搜索条、
- * 官方 Chips 筛选原子、PostCard 风格卡片（hover 箭头 + #tag 弱文本标签）、
+ * 视觉约束对齐站点设计语言：PageHeader 页内大标题（装饰图标）、搜索框、
+ * 官方 Chips 筛选原子、友链名片（外链箭头 + #tag 文本标签）、
  * 筛选状态 URL 同步（?q= / ?tag=）。
  * 数据来自 src/data/friends.ts（getFriendsList 稳定顺序），断言基于默认数据集；
  * 站点默认语言为 en（siteConfig.lang），文案断言用英文。
@@ -21,6 +21,8 @@ test.describe("友链页", () => {
 		const first = page.locator(".friend-card").first();
 		await expect(first).toHaveAttribute("href", "https://mizuki.mysqil.com");
 		await expect(first).toHaveAttribute("target", "_blank");
+		await expect(first).toHaveCSS("border-radius", "16px");
+		await expect(first).toHaveCSS("border-top-width", "1px");
 		await expect(first).toContainText("Mizuki");
 		await expect(first).toContainText(
 			"Another Fuwari-based blog theme with docs",
@@ -35,11 +37,12 @@ test.describe("友链页", () => {
 		await expect(page.locator(".page-header")).toHaveCount(1);
 		await expect(page.locator(".page-header__title")).toHaveText("Friends");
 		await expect(page.locator(".page-header__icon svg")).toHaveCount(1);
-		// PostCard 式箭头（chevron，hover 右滑）
 		await expect(page.locator(".friend-card__arrow")).toHaveCount(FRIEND_COUNT);
 		// 官方 Chips 原子（filter 形态）承担标签筛选
 		await expect(
-			page.locator(".friend-section__chips .m3-chip--filter"),
+			page.locator(
+				".friend-section .collection-filters__chips .m3-chip--filter",
+			),
 		).toHaveCount(4);
 		// 换链说明为 PageHeader 副标题
 		await expect(page.locator(".page-header__subtitle")).toBeVisible();
@@ -49,11 +52,15 @@ test.describe("友链页", () => {
 	});
 
 	test("筛选状态同步到 URL（?q= / ?tag=）", async ({ page }) => {
-		await page.locator(".friend-section__search input").fill("Mizuki");
+		await page
+			.locator(".friend-section .collection-filters__search input")
+			.fill("Mizuki");
 		await expect(page).toHaveURL(/[?&]q=Mizuki/);
 		await page.getByRole("button", { name: "Blog", exact: true }).click();
 		await expect(page).toHaveURL(/[?&]tag=Blog/);
-		await page.locator(".friend-section__search input").fill("");
+		await page
+			.locator(".friend-section .collection-filters__search input")
+			.fill("");
 		await expect(page).toHaveURL(/[?&]tag=Blog/);
 	});
 
@@ -71,10 +78,31 @@ test.describe("友链页", () => {
 	});
 
 	test("搜索过滤 + 空态", async ({ page }) => {
-		await page.locator(".friend-section__search input").fill("Astro");
+		await page
+			.locator(".friend-section .collection-filters__search input")
+			.fill("Astro");
 		await expect(page.locator(".friend-card")).toHaveCount(1);
-		await page.locator(".friend-section__search input").fill("no such site");
-		await expect(page.locator(".friend-section__empty")).toBeVisible();
+		await page
+			.locator(".friend-section .collection-filters__search input")
+			.fill("no such site");
+		await expect(page.locator(".friend-section .empty-state")).toBeVisible();
+		await expect(page.locator(".friend-section .empty-state")).toHaveAttribute(
+			"role",
+			"status",
+		);
+		await page
+			.locator(".friend-section .collection-filters__search button")
+			.click();
+		await expect(page.locator(".friend-card")).toHaveCount(FRIEND_COUNT);
+	});
+
+	test("窄屏友链名片单列且不溢出", async ({ page }) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		const list = page.locator(".friend-section__list");
+		await expect(list).toHaveCSS("grid-template-columns", /^[\d.]+px$/);
+		expect(await list.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+			true,
+		);
 	});
 });
 
@@ -102,7 +130,7 @@ test.describe("友链页 Swup 导航", () => {
 			});
 			await blogFilter.click();
 			await expect(page.locator(".friend-card")).toHaveCount(1);
-			await expect(page.locator(".friend-section__loading")).toHaveCount(0);
+			await expect(page.locator(".friend-section .m3-loading")).toHaveCount(0);
 
 			await page.locator('#top-row a[data-nav-key="home"]').click();
 			await expect(page).toHaveURL(/\/$/);

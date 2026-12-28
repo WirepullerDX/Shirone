@@ -31,13 +31,13 @@ test.describe("番剧页", () => {
 		await expect(first.locator(".anime-card__title")).toHaveText(
 			"Lycoris Recoil",
 		);
-		// 状态 tonal pill（i18n 文案 + 语义色注入）
+		// 状态 tonal badge（i18n 文案 + 成对 container 语义色）
 		await expect(first.locator(".anime-card__status")).toHaveText("Completed");
 		await expect(first.locator(".anime-card__status")).toHaveCSS(
-			"color",
-			/rgb\(|var\(--tertiary\)/,
+			"background-color",
+			/rgb\(/,
 		);
-		// 评分 scrim pill（封面右上，star + 数字）
+		// 评分 scrim badge（封面右上，star + 数字）
 		await expect(first.locator(".anime-card__rating")).toContainText("9.8");
 		// 迁移数据带真实封面与外链：封面 img + 可点 <a> + 悬停播放层
 		await expect(first.locator(".anime-card__cover-img")).toHaveCount(1);
@@ -55,7 +55,28 @@ test.describe("番剧页", () => {
 		await expect(watching.locator(".anime-card__title")).toHaveText(
 			/The Secret of the Magic Girl|Yowamushi Pedal/,
 		);
-		await expect(watching.locator(".m3-progress--linear")).toHaveCount(1);
+		const wave = watching.locator(".m3-progress--linear.m3-progress--wavy");
+		await expect(wave.locator("path")).toHaveAttribute(
+			"stroke-linecap",
+			"round",
+		);
+		await expect(wave.locator(".m3-progress__stop")).toBeVisible();
+		const gap = await wave.evaluate((el) => {
+			const path = el.querySelector("path");
+			const track = el.querySelector("line");
+			if (!path || !track) throw new Error("Missing wave or track");
+			const length = Number.parseFloat(
+				path.getAttribute("stroke-dasharray") ?? "",
+			);
+			const start = -Number(path.getAttribute("stroke-dashoffset"));
+			return (
+				track.x1.baseVal.value -
+				start -
+				length -
+				Number(path.getAttribute("stroke-width"))
+			);
+		});
+		expect(gap).toBeCloseTo(4);
 		await expect(watching.locator(".anime-card__progress-text")).toHaveText(
 			"8/12",
 		);
@@ -73,11 +94,18 @@ test.describe("番剧页", () => {
 	}) => {
 		await expect(page.locator(".page-header")).toHaveCount(1);
 		await expect(page.locator(".page-header__title")).toHaveText("Anime");
-		await expect(page.locator(".page-header__icon svg")).toHaveCount(1);
+		const section = page.locator(".m3-card.anime-section");
+		await expect(section.locator(".page-header__icon svg")).toBeVisible();
+		await expect(section.locator(".anime-section__tools")).toBeVisible();
+		await expect(section.locator(".anime-list")).toBeVisible();
 		// 官方 Chips 原子（filter 形态 + 状态前置图标），只列数据中出现的状态
-		const chips = page.locator(".anime-section__chips .m3-chip--filter");
+		const chips = page.locator(
+			".anime-section .collection-filters__chips .m3-chip--filter",
+		);
 		await expect(chips).toHaveCount(3);
-		await expect(page.locator(".anime-section__count")).toHaveText("5 anime");
+		await expect(
+			page.locator(".anime-section .collection-filters__count"),
+		).toHaveText("5 anime");
 	});
 
 	test("单选状态筛选（再点取消恢复全部，aria-pressed 同步 + URL ?status=）", async ({
@@ -91,7 +119,9 @@ test.describe("番剧页", () => {
 		await expect(watchingChip).toHaveAttribute("aria-pressed", "true");
 		await expect(page).toHaveURL(/[?&]status=watching/);
 		await expect(page.locator(".anime-card")).toHaveCount(3);
-		await expect(page.locator(".anime-section__count")).toHaveText("3 anime");
+		await expect(
+			page.locator(".anime-section .collection-filters__count"),
+		).toHaveText("3 anime");
 		await watchingChip.click();
 		await expect(watchingChip).toHaveAttribute("aria-pressed", "false");
 		await expect(page.locator(".anime-card")).toHaveCount(ANIME_COUNT);
@@ -112,8 +142,8 @@ test.describe("番剧页", () => {
 		);
 		// 未知状态值 → 空态文案
 		await page.goto("/anime/?status=nonsense");
-		await expect(page.locator(".anime-section__empty")).toBeVisible();
-		await expect(page.locator(".anime-section__empty")).toContainText(
+		await expect(page.locator(".anime-section .empty-state")).toBeVisible();
+		await expect(page.locator(".anime-section .empty-state")).toContainText(
 			"No anime matched your filter",
 		);
 	});
@@ -124,7 +154,7 @@ test.describe("番剧页", () => {
 		await expect(page.locator(".anime-card__title")).toHaveText(
 			"Is the Order a Rabbit?",
 		);
-		await expect(page.locator(".anime-section__loading")).toHaveCount(0);
+		await expect(page.locator(".anime-section .m3-loading")).toHaveCount(0);
 	});
 
 	test("grid 布局：海报网格按容器宽度分档列数", async ({ page }) => {
@@ -138,8 +168,19 @@ test.describe("番剧页", () => {
 		expect(columns).toBeGreaterThanOrEqual(2);
 	});
 
+	test("窄屏下工具栏和海报网格不超出页面卡片", async ({ page }) => {
+		await page.setViewportSize({ width: 360, height: 800 });
+		const section = page.locator(".m3-card.anime-section");
+		await expect(section).toBeVisible();
+		expect(
+			await section.evaluate((el) => el.scrollWidth - el.clientWidth),
+		).toBeLessThanOrEqual(1);
+	});
+
 	test("实时搜索过滤与清除（URL ?q= 同步）", async ({ page }) => {
-		const searchInput = page.locator(".anime-section__search input");
+		const searchInput = page.locator(
+			".anime-section .collection-filters__search input",
+		);
 		await expect(searchInput).toBeVisible();
 		await searchInput.fill("Lycoris");
 		await expect(page.locator(".anime-card")).toHaveCount(1);
@@ -149,7 +190,9 @@ test.describe("番剧页", () => {
 		await expect(page).toHaveURL(/[?&]q=Lycoris/);
 
 		// 清除搜索恢复全部
-		const clearBtn = page.locator(".anime-section__search-clear");
+		const clearBtn = page.locator(
+			".anime-section .collection-filters__search button",
+		);
 		await clearBtn.click();
 		await expect(page.locator(".anime-card")).toHaveCount(ANIME_COUNT);
 		await expect(page).not.toHaveURL(/q=/);
@@ -160,7 +203,10 @@ test.describe("番剧页", () => {
 		await page.evaluate(() => {
 			history.replaceState({ ...history.state, regressionMarker: "kept" }, "");
 		});
-		await page.locator(".anime-section__chips button").first().click();
+		await page
+			.locator(".anime-section .collection-filters__chips button")
+			.first()
+			.click();
 		await expect
 			.poll(() => page.evaluate(() => history.state?.regressionMarker))
 			.toBe("kept");
@@ -170,10 +216,10 @@ test.describe("番剧页", () => {
 		page,
 	}) => {
 		const listBtn = page.locator(
-			'.anime-section__layout-btn[aria-label="List"]',
+			'.anime-section .m3-button-group__item[aria-label="List"]',
 		);
 		const gridBtn = page.locator(
-			'.anime-section__layout-btn[aria-label="Grid"]',
+			'.anime-section .m3-button-group__item[aria-label="Grid"]',
 		);
 
 		// 默认 grid 海报网格

@@ -15,7 +15,9 @@ test.describe("游戏展示页", () => {
 			"games",
 		);
 		await expect(page.locator(".page-header__title")).toHaveText("Games");
-		await expect(page.locator(".games-section__count")).toHaveText("2 games");
+		await expect(page.locator(".collection-filters__count")).toHaveText(
+			"2 games",
+		);
 
 		const minecraft = page.locator('[data-game="minecraft"]');
 		await expect(minecraft.locator("h2")).toHaveText("Minecraft");
@@ -56,25 +58,22 @@ test.describe("游戏展示页", () => {
 		await expect(page.locator('widget-layout[data-id="tags"]')).toBeVisible();
 	});
 
-	test("分类筛选同步剩余游戏与计数（含 LoadingIndicator 过渡）", async ({
-		page,
-	}) => {
+	test("分类筛选同步剩余游戏与计数", async ({ page }) => {
 		// 无条目的分类（RPG / Action / Casual）不渲染 chips
 		await expect(
 			page.getByRole("button", { name: "RPG", exact: true }),
 		).toHaveCount(0);
 
 		await page.getByRole("button", { name: "Open World", exact: true }).click();
-		await expect(
-			page.locator(".games-section__loading .m3-loading--contained"),
-		).toBeVisible();
 		await expect(page.locator(".game-card")).toHaveCount(1);
-		await expect(page.locator(".games-section__count")).toHaveText("1 games");
+		await expect(page.locator(".collection-filters__count")).toHaveText(
+			"1 game",
+		);
 		await expect(
 			page.locator('[data-game="nte-neverness-to-everness"]'),
 		).toBeVisible();
 		await expect(page.locator('[data-game="minecraft"]')).toHaveCount(0);
-		await expect(page.locator(".games-section__loading")).toHaveCount(0);
+		await expect(page.locator(".games-section .m3-loading")).toHaveCount(0);
 
 		// 再次点击已选分类取消筛选，恢复全部
 		await page.getByRole("button", { name: "Open World", exact: true }).click();
@@ -82,16 +81,16 @@ test.describe("游戏展示页", () => {
 	});
 
 	test("搜索无结果时展示空状态反馈", async ({ page }) => {
-		const searchInput = page.locator(".games-section__search input");
+		const searchInput = page.locator(".collection-filters__search input");
 		await searchInput.fill("Unknown9999");
 		await expect(page.locator(".game-card")).toHaveCount(0);
-		await expect(page.locator(".games-section__empty")).toContainText(
+		await expect(page.locator(".games-section .empty-state")).toContainText(
 			"No games matched your filters",
 		);
 	});
 
 	test("实时搜索过滤与清除（URL ?q= 同步）", async ({ page }) => {
-		const searchInput = page.locator(".games-section__search input");
+		const searchInput = page.locator(".collection-filters__search input");
 		await expect(searchInput).toBeVisible();
 		await searchInput.fill("Minecraft");
 		await expect(page.locator(".game-card")).toHaveCount(1);
@@ -99,7 +98,7 @@ test.describe("游戏展示页", () => {
 		await expect(page).toHaveURL(/[?&]q=Minecraft/);
 
 		// 清除搜索恢复全部
-		const clearBtn = page.locator(".games-section__search-clear");
+		const clearBtn = page.locator(".collection-filters__search button");
 		await clearBtn.click();
 		await expect(page.locator(".game-card")).toHaveCount(GAME_COUNT);
 		await expect(page).not.toHaveURL(/q=/);

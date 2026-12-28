@@ -29,6 +29,29 @@ test.describe("archive grouping switch", () => {
 			.click();
 	}
 
+	test("keeps archive groups and full dates within the mobile panel", async ({
+		page,
+	}) => {
+		await page.setViewportSize({ width: 320, height: 800 });
+		await openArchive(page);
+		await expect(
+			page.locator(".archive-panel .page-header__title"),
+		).toBeVisible();
+		await selectGroup(page, "By Category");
+		await expect(page.locator(".m3-blog-archive__cat")).toHaveCount(0);
+		const label = page.getByText("By Category", { exact: true });
+		expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+			true,
+		);
+		await expect(page.locator(".m3-blog-archive__date").first()).toHaveText(
+			/^\d{4}-\d{2}-\d{2}$/,
+		);
+		const panel = page.locator(".archive-panel");
+		expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+			true,
+		);
+	});
+
 	test("renders a labeled radio group with three options, year checked by default", async ({
 		page,
 	}) => {
@@ -148,5 +171,34 @@ test.describe("archive grouping switch", () => {
 		await expect(
 			page.getByRole("group", { name: "Group archive by" }),
 		).toBeVisible();
+	});
+
+	test("collapsed groups stay inert and hidden without JavaScript", async ({
+		browser,
+	}) => {
+		const context = await browser.newContext({ javaScriptEnabled: false });
+		try {
+			const page = await context.newPage();
+			await page.goto("/archive/");
+			const groups = page.locator(".m3-blog-archive__group");
+			await expect(groups.first()).toHaveCount(1);
+			const firstHeader = groups.first().locator(".m3-blog-archive__header");
+			await expect(firstHeader).toHaveAttribute("aria-expanded", "true");
+			const second = groups.nth(1);
+			const secondHeader = second.locator(".m3-blog-archive__header");
+			await expect(secondHeader).toHaveAttribute("aria-expanded", "false");
+			const body = second.locator(".m3-blog-archive__body");
+			await expect(body).toHaveAttribute("inert", "");
+			expect(await body.evaluate((el) => getComputedStyle(el).height)).toBe(
+				"0px",
+			);
+			// Group section is labelled by its heading button.
+			await expect(second.getByRole("heading", { level: 2 })).toHaveCount(1);
+			await expect(
+				page.locator(".m3-blog-archive__group").first(),
+			).toHaveAccessibleName(/\d{4}/);
+		} finally {
+			await context.close();
+		}
 	});
 });

@@ -119,6 +119,10 @@ jobs:
       - name: Check Astro diagnostics
         run: pnpm exec astro check
 
+      - name: Check TypeScript declarations
+        # Astro check already generated the content types in this job.
+        run: node scripts/type-check.mjs
+
       - name: Check Svelte diagnostics
         run: pnpm exec svelte-check --tsconfig ./tsconfig.json
 
@@ -191,8 +195,24 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Optimised images are stored under the name of a hash of the source
+      # image and the transform, so an entry is either right or unused. Only
+      # this directory is cached: the content-layer store beside it is not,
+      # because a stale store outlives the entries it describes.
+      # After the install step, so pnpm never sees the directory.
+      - name: Restore optimised images
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: node_modules/.astro/assets
+          key: ${{ runner.os }}-astro-assets-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('src/**/*.png', 'src/**/*.jpg', 'src/**/*.jpeg', 'src/**/*.webp', 'src/**/*.avif', 'src/**/*.gif', 'public/**/*.png', 'public/**/*.jpg', 'public/**/*.jpeg', 'public/**/*.webp') }}
+          restore-keys: |
+            ${{ runner.os }}-astro-assets-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Build production site
         run: pnpm build
+
+      - name: Verify disabled remote-data build artifacts
+        run: pnpm check:remote-data-disabled
 
   comment-tests:
     name: Comment regression fixtures
@@ -203,7 +223,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [disabled, waline, twikoo, no-toc]
+        mode: [disabled, waline, twikoo, no-toc, remote-disabled, moments-memos]
     env:
       CI: true
 
@@ -267,6 +287,22 @@ jobs:
       - name: Run swup container regressions with the TOC widget disabled
         if: matrix.mode == 'no-toc'
         run: pnpm exec playwright test tests/site/swup-navigation.spec.ts
+
+      - name: Run remote-data disabled regressions
+        if: matrix.mode == 'remote-disabled'
+        run: pnpm test:remote-data-disabled
+
+      # The fixture enables Memos through the content-repository config overlay;
+      # the spec mocks the Memos API and attachment routes.
+      - name: Enable the Memos fixture
+        if: matrix.mode == 'moments-memos'
+        run: pnpm content:sync
+        env:
+          CONTENT_DIR: tests/fixtures/content/moments-memos
+
+      - name: Run Memos moments regressions with Memos enabled
+        if: matrix.mode == 'moments-memos'
+        run: pnpm exec playwright test tests/site/moments-memos.spec.ts
 
   comments:
     # Keep the required check name stable for branch protection.
@@ -361,8 +397,8 @@ jobs:
           fi
           echo "Style regression check passed (suite selected: $SHOULD_RUN)."
 
-  shirones-pipeline-tests:
-    name: Shirones full package validation
+  shirone-pipeline-tests:
+    name: Shirone full package validation
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -383,5 +419,5 @@ jobs:
         with:
           node-version: 26.13.0
 
-      - name: Run full Shirones package validation
-        run: node scripts/ci/test-shirones-pipeline.mjs
+      - name: Run full Shirone package validation
+        run: node scripts/ci/test-shirone-pipeline.mjs

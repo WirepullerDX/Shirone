@@ -176,14 +176,18 @@ for (const domain of ["friends", "anime"]) {
 		await ready(page, domain);
 		await next(page).click();
 		await expectToolsBelowNavbar(page, prefix);
-		await page.locator(`.${prefix}-section__search input`).fill("085");
+		await page
+			.locator(`.${prefix}-section .collection-filters__search input`)
+			.fill("085");
 		await expect(page).not.toHaveURL(/page=/);
 		await expect(page.locator(`.${prefix}-card`)).toHaveCount(1);
 		await expect(pager(page)).toHaveCount(0);
 		await expect(
-			page.locator(`.${prefix}-section__search input`),
+			page.locator(`.${prefix}-section .collection-filters__search input`),
 		).toBeFocused();
-		await page.locator(`.${prefix}-section__search input`).fill("");
+		await page
+			.locator(`.${prefix}-section .collection-filters__search input`)
+			.fill("");
 		await next(page).click();
 		await expectToolsBelowNavbar(page, prefix);
 		await page
@@ -213,6 +217,7 @@ for (const domain of ["friends", "anime"]) {
 	}) => {
 		await page.setViewportSize({ width: 390, height: 844 });
 		await ready(page, domain);
+		await page.waitForFunction(() => Boolean(window.swup?.hooks));
 		await expect(
 			pager(page).getByRole("button", { name: "Jump to page" }),
 		).toHaveAccessibleName("Jump to page 1 / 8");
@@ -237,12 +242,14 @@ for (const domain of ["friends", "anime"]) {
 		);
 		await expect(next(page)).toBeDisabled();
 		await expectToolsBelowNavbar(page, prefix);
+		const peer = domain === "friends" ? "anime" : "friends";
 		await page.locator("[data-pagination-peer]").click();
-		await expect(page).toHaveURL(
-			new RegExp(`${root + (domain === "friends" ? "anime" : "friends")}/$`),
-		);
+		await expect(page).toHaveURL(new RegExp(`${root + peer}/$`));
+		// Swup changes the URL before replacing the outgoing list.
+		await waitForList(page, peer);
 		await page.goBack();
 		await expect(page).toHaveURL(/page=8/);
+		await expect(page.locator(`.${prefix}-card`)).toHaveCount(1);
 		await expect(page.locator(`.${prefix}-card__title`)).toHaveText(
 			`${title} 085`,
 		);
@@ -323,7 +330,7 @@ test("slow covers and avatars stay local, failed and cached images settle", asyn
 	await ready(page, "anime");
 	await expect(page.locator(".anime-card__placeholder").first()).toBeVisible();
 	await expect(page.locator(".anime-card__cover").first()).toHaveAccessibleName(
-		"Anime 001 8",
+		"Anime 001 · Rating 8",
 	);
 	await expect(page.locator(".anime-card__cover-img").nth(1)).toHaveAttribute(
 		"data-image-state",
@@ -425,6 +432,11 @@ test("pager fits wide and narrow columns without horizontal overflow", async ({
 		const target = await next(page).boundingBox();
 		expect(target?.width).toBeGreaterThanOrEqual(48);
 		expect(target?.height).toBeGreaterThanOrEqual(48);
+		const arrows = pager(page).locator(".m3-blog-pagination__arrow:visible");
+		await expect(arrows.first()).toHaveCSS("border-top-left-radius", "50%");
+		await expect(arrows.first()).toHaveCSS("border-top-right-radius", "8px");
+		await expect(arrows.last()).toHaveCSS("border-top-left-radius", "8px");
+		await expect(arrows.last()).toHaveCSS("border-top-right-radius", "50%");
 		if (width === 1800 || width === 390) {
 			await page.screenshot({
 				path: testInfo.outputPath(`pager-${width}.png`),
@@ -441,7 +453,7 @@ test("static blog pager keeps links and mobile jump working", async ({
 	await page.setViewportSize({ width: 1800, height: 1000 });
 	// This pager uses a deferred delegated script rather than a hydrated island.
 	await page.goto("/", { waitUntil: "load" });
-	const staticPager = page.locator(".m3-blog-pagination");
+	const staticPager = page.getByRole("navigation", { name: "Pagination" });
 	await expect(staticPager.locator('[aria-current="page"]')).toHaveText("1");
 	await staticPager
 		.getByRole("link", { name: "Next page", exact: true })
@@ -459,6 +471,15 @@ test("static blog pager keeps links and mobile jump working", async ({
 	await input.press("Enter");
 	await expect(input).toHaveCount(0);
 	await expect(page).toHaveURL(/\/2\/$/);
+	await expect(
+		staticPager.getByRole("button", { name: "Jump to page" }),
+	).toBeFocused();
+	await staticPager.getByRole("button", { name: "Jump to page" }).click();
+	await input.press("Escape");
+	await expect(input).toHaveCount(0);
+	await expect(
+		staticPager.getByRole("button", { name: "Jump to page" }),
+	).toBeFocused();
 	await staticPager.getByRole("button", { name: "Jump to page" }).click();
 	await input.fill("1");
 	await input.press("Enter");
@@ -561,5 +582,58 @@ for (const theme of ["light", "dark"]) {
 		const dimensions = await next(page).boundingBox();
 		expect(dimensions?.width).toBeGreaterThanOrEqual(48);
 		expect(dimensions?.height).toBeGreaterThanOrEqual(48);
+		const surfaces = await pager(page).evaluate((el) => {
+			const visibleRow = [...el.children].find(
+				(child) => getComputedStyle(child).display === "flex",
+			) as HTMLElement;
+			const isDesktop = visibleRow.classList.contains(
+				"m3-blog-pagination__desktop",
+			);
+			const active = (
+				isDesktop
+					? visibleRow.querySelector('[aria-current="page"]')
+					: visibleRow.querySelector(".m3-blog-pagination__jump")
+			) as HTMLElement;
+			const idle = [
+				...visibleRow.querySelectorAll<HTMLElement>("button, a"),
+			].find(
+				(item) => item !== active && !item.matches(":disabled"),
+			) as HTMLElement;
+			let hostBg = "";
+			for (
+				let node = visibleRow.parentElement;
+				node && !hostBg;
+				node = node.parentElement
+			) {
+				const bg = getComputedStyle(node).backgroundColor;
+				if (bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") hostBg = bg;
+			}
+			const activeStyle = getComputedStyle(active);
+			return {
+				isDesktop,
+				idleBg: getComputedStyle(idle).backgroundColor,
+				activeBg: activeStyle.backgroundColor,
+				activeRadius: activeStyle.borderTopLeftRadius,
+				full: getComputedStyle(document.documentElement)
+					.getPropertyValue("--shape-corner-full")
+					.trim(),
+				s: getComputedStyle(document.documentElement)
+					.getPropertyValue("--shape-corner-s")
+					.trim(),
+				pageBg: getComputedStyle(document.documentElement).backgroundColor,
+				hostBg,
+			};
+		});
+		const isOpaque = (color: string) =>
+			color !== "transparent" &&
+			!color.startsWith("rgba(") &&
+			!color.includes("/");
+		expect(isOpaque(surfaces.idleBg)).toBe(true);
+		expect(isOpaque(surfaces.activeBg)).toBe(true);
+		expect(surfaces.idleBg).not.toBe(surfaces.pageBg);
+		expect(surfaces.idleBg).not.toBe(surfaces.hostBg);
+		expect(surfaces.activeRadius).toBe(
+			surfaces.isDesktop ? surfaces.full : surfaces.s,
+		);
 	});
 }
