@@ -77,10 +77,10 @@ export const compassData: CompassShelf[] = [
 		blurb: "好用的开源项目",
 		entries: [
 			{
-				label: "Firefly",
-				href: "https://github.com/CuteLeaf/Firefly",
-				note: "清晰美观的 Astro 个人博客主题模板",
-				icon: "/favicon/firefly-32.png",
+				label: "Shirone",
+				href: "https://github.com/LyraVoid/Shirone",
+				note: "本站使用的 Astro 博客主题",
+				icon: "fa7-brands:github",
 			},
 		],
 	},
@@ -132,10 +132,10 @@ export const compassData: CompassShelf[] = [
 		blurb: "文档、教程与阅读",
 		entries: [
 			{
-				label: "Firefly Docs",
-				href: "https://docs-firefly.cuteleaf.cn",
-				note: "Firefly 主题模板文档",
-				icon: "https://docs-firefly.cuteleaf.cn/logo.png",
+				label: "Shirone 文档",
+				href: "https://docs.shirone.mysqil.com/",
+				note: "主题配置、文章写作与部署指南",
+				icon: "material-symbols:book-2-outline-rounded",
 			},
 		],
 	},

@@ -25,22 +25,21 @@
 
 ## 关于本站
 
-这是本站的 Shirone 本地迁移预览。正式站的 Firefly 版本部署在阿里云 ESA。
+这个博客也算是我折腾基础设施的一部分。平时用 Markdown 写文章，推到 GitHub 后，阿里云 ESA Pages 就会自动构建和发布，省得我再单独维护一台博客服务器。
 
-- 框架：Astro + [Shirone](https://github.com/LyraVoid/Shirone)
-- 托管：当前预览使用本地构建后的静态文件
-- 评论：正式站使用 Twikoo，运行在 Workers 上，数据落在 D1。此处为本地预览
-- 图片：Cloudflare R2，自定义域名加边缘缓存
-- 搜索：Pagefind，构建时生成索引
+- **页面**由 Astro 生成，主题用的是 [Shirone](https://github.com/LyraVoid/Shirone)。
+- **评论**用 Twikoo，跑在 Cloudflare Workers 上，数据存到 D1。
+- **图床**用 Cloudflare R2，配了自定义域名和边缘缓存。
+- **站内搜索**用 Pagefind，构建时生成索引，直接在浏览器里搜。
+
+::github{repo="LyraVoid/Shirone"}
 
 这里写的大多是上面那些折腾的踩坑记录与阶段性总结。如果恰好能帮你少走一点弯路，那它的价值就远超一个备忘录了。
 
 ## 找到我
 
 - GitHub：[WirepullerDX](https://github.com/WirepullerDX)
-- 其他：评论区留言，或者从友链页面找到入口
-
-::github{repo="CuteLeaf/Firefly"}
+- 也可以在文章下面给我留言，或者去[友链](/friends/)逛逛。
 
 ---
 
